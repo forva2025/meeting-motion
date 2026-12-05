@@ -10,7 +10,13 @@ let meetingStartedAt = 0
 let timerId
 let mediaRecorder
 let mediaStreams = []
+let audioContext
+let recorderTimer
+let recorderStopPromise = Promise.resolve()
+let recordingActive = false
+let pendingTranscriptions = 0
 let transcriptionQueue = Promise.resolve()
+const TRANSCRIPTION_CHUNK_MS = 30000
 
 function toast(message, error = false) {
   const element = $('#toast'); element.textContent = message; element.className = `toast show${error ? ' error' : ''}`
@@ -113,7 +119,11 @@ async function beginMeeting() {
   syncMeeting(); meetingStartedAt = Date.now(); $('#meeting-setup').classList.add('hidden'); $('#meeting-room').classList.remove('hidden'); $('#live-title').textContent = title; $('#page-title').textContent = title
   timerId = setInterval(() => { $('#meeting-timer').textContent = formatDuration(Math.floor((Date.now() - meetingStartedAt) / 1000)) }, 1000)
   renderTranscript(); renderContext(); await api.overlay.update({ question: 'What should I say next?', answer: '', lines: [] })
-  try { await startAudio() } catch (error) { $('#audio-state').textContent = 'Manual transcript'; toast(error.message, true) }
+  try { await startAudio() } catch (error) {
+    await stopAudio()
+    $('#audio-state').textContent = 'Manual transcript'
+    toast(error.message, true)
+  }
 }
 
 async function startAudio() {
@@ -123,25 +133,86 @@ async function startAudio() {
     try { const system = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); mediaStreams.push(system); tracks.push(...system.getAudioTracks()) } catch { toast('System audio was not selected; continuing with microphone only.') }
   }
   if (!tracks.length) throw new Error('No audio source was selected.')
-  const context = new AudioContext(); const destination = context.createMediaStreamDestination()
-  tracks.forEach((track) => context.createMediaStreamSource(new MediaStream([track])).connect(destination))
-  mediaRecorder = new MediaRecorder(destination.stream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm' })
-  mediaRecorder.ondataavailable = (event) => { if (event.data.size > 1000) transcriptionQueue = transcriptionQueue.then(() => transcribeChunk(event.data)).catch((error) => toast(error.message, true)) }
-  mediaRecorder.start(8000); $('#audio-state').textContent = 'Listening'
+  audioContext = new AudioContext(); const destination = audioContext.createMediaStreamDestination()
+  tracks.forEach((track) => audioContext.createMediaStreamSource(new MediaStream([track])).connect(destination))
+  recordingActive = true
+  startRecordingChunk(destination.stream)
+}
+
+function startRecordingChunk(stream) {
+  if (!recordingActive || !activeMeeting) return
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm'
+  const chunks = []
+  mediaRecorder = new MediaRecorder(stream, { mimeType })
+  recorderStopPromise = new Promise((resolve) => {
+    mediaRecorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data) }
+    mediaRecorder.onerror = (event) => {
+      recordingActive = false
+      toast(event.error?.message || 'Audio recording stopped unexpectedly.', true)
+      resolve()
+    }
+    mediaRecorder.onstop = () => {
+      clearTimeout(recorderTimer)
+      const blob = new Blob(chunks, { type: mimeType })
+      if (blob.size > 1000 && activeMeeting) queueTranscription(blob)
+      const restart = recordingActive && Boolean(activeMeeting)
+      resolve()
+      if (restart) startRecordingChunk(stream)
+    }
+  })
+  mediaRecorder.start()
+  recorderTimer = setTimeout(() => {
+    if (mediaRecorder?.state === 'recording') mediaRecorder.stop()
+  }, TRANSCRIPTION_CHUNK_MS)
+  updateAudioState()
+}
+
+function queueTranscription(blob) {
+  pendingTranscriptions += 1
+  updateAudioState()
+  transcriptionQueue = transcriptionQueue
+    .then(() => transcribeChunk(blob))
+    .catch((error) => toast(error.message, true))
+    .finally(() => { pendingTranscriptions -= 1; updateAudioState() })
+}
+
+function updateAudioState() {
+  const state = $('#audio-state')
+  if (!state) return
+  if (pendingTranscriptions) state.textContent = recordingActive ? 'Listening · Transcribing' : 'Finishing transcript…'
+  else state.textContent = recordingActive ? 'Listening' : 'Stopped'
 }
 
 async function transcribeChunk(blob) {
   if (!appState.hasApiKey || !activeMeeting) return
   const buffer = new Uint8Array(await blob.arrayBuffer()); let binary = ''; const step = 0x8000
+  if (buffer.length < 1000) return
+  const isWebM = buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3
+  if (!isWebM) throw new Error('The recorded audio segment was not a complete WebM file.')
   for (let i = 0; i < buffer.length; i += step) binary += String.fromCharCode(...buffer.subarray(i, i + step))
   const result = await api.ai.transcribe({ base64: btoa(binary), mimeType: blob.type }); if (result.text) await addTranscript(result.text, 'Speaker')
 }
 
+async function stopAudio() {
+  recordingActive = false
+  clearTimeout(recorderTimer)
+  const stopped = recorderStopPromise
+  if (mediaRecorder?.state === 'recording') mediaRecorder.stop()
+  await stopped
+  await transcriptionQueue
+  mediaStreams.forEach((stream) => stream.getTracks().forEach((track) => track.stop()))
+  mediaStreams = []
+  if (audioContext && audioContext.state !== 'closed') await audioContext.close()
+  audioContext = undefined
+  mediaRecorder = undefined
+  updateAudioState()
+}
+
 async function endMeeting() {
-  clearInterval(timerId); if (mediaRecorder?.state !== 'inactive') mediaRecorder.stop(); mediaStreams.forEach((stream) => stream.getTracks().forEach((track) => track.stop())); mediaStreams = []
+  clearInterval(timerId); $('#end-meeting').textContent = 'Finishing…'; $('#end-meeting').disabled = true
+  await stopAudio()
   activeMeeting.status = 'complete'; activeMeeting.durationSeconds = Math.floor((Date.now() - meetingStartedAt) / 1000)
   if (appState.hasApiKey && activeMeeting.transcript.length) {
-    $('#end-meeting').textContent = 'Finishing…'; $('#end-meeting').disabled = true
     try { activeMeeting.notes = await api.ai.notes({ meeting: activeMeeting }) } catch (error) { toast(`Notes were not generated: ${error.message}`, true) }
   }
   activeMeeting = await api.meetings.update(activeMeeting); syncMeeting(); $('#meeting-room').classList.add('hidden'); $('#meeting-setup').classList.remove('hidden'); $('#end-meeting').textContent = 'End meeting'; $('#end-meeting').disabled = false
