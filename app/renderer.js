@@ -37,7 +37,7 @@ function go(view) {
 }
 
 function providerStatus() {
-  $('#provider-status').textContent = appState.hasApiKey ? `${appState.settings.chatModel} connected` : 'Provider not configured'
+  $('#provider-status').textContent = appState.hasApiKey ? `${appState.settings.chatModel} connected` : 'Gemini not configured'
   $('#provider-status').classList.toggle('success', appState.hasApiKey)
   $('#key-status').textContent = appState.hasApiKey ? 'A protected key is saved.' : 'No key saved.'
 }

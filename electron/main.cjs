@@ -10,8 +10,8 @@ let autotypeJob
 
 const defaults = {
   settings: {
-    theme: 'dark', providerBaseUrl: 'https://api.openai.com/v1', chatModel: 'gpt-4.1-mini',
-    transcriptionModel: 'whisper-1', automaticResponses: false, includeMic: true,
+    theme: 'dark', provider: 'gemini', providerBaseUrl: 'https://generativelanguage.googleapis.com/v1beta', chatModel: 'gemini-3.8-flash',
+    transcriptionModel: 'gemini-3.5-transcribe', automaticResponses: false, includeMic: true,
     includeSystemAudio: true, overlayOpacity: 0.96, overlayWidth: 760, overlayHeight: 420,
     voiceName: '', responseStyle: 'concise', language: 'English',
   },
@@ -25,10 +25,20 @@ const clone = (value) => JSON.parse(JSON.stringify(value))
 function loadState() {
   try {
     const parsed = JSON.parse(fs.readFileSync(statePath(), 'utf8'))
+    const savedSettings = { ...(parsed.settings || {}) }
+    const isLegacyProvider = savedSettings.provider !== 'gemini'
+    // The request and response schemas are now Gemini-only, so migrate every legacy provider configuration once.
+    if (isLegacyProvider || !savedSettings.providerBaseUrl) {
+      savedSettings.providerBaseUrl = defaults.settings.providerBaseUrl
+      savedSettings.chatModel = defaults.settings.chatModel
+      savedSettings.transcriptionModel = defaults.settings.transcriptionModel
+    }
+    savedSettings.provider = 'gemini'
     return {
       ...clone(defaults), ...parsed,
-      settings: { ...defaults.settings, ...(parsed.settings || {}) },
+      settings: { ...defaults.settings, ...savedSettings },
       meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
+      apiKeyEncrypted: isLegacyProvider ? '' : (parsed.apiKeyEncrypted || ''),
     }
   } catch { return clone(defaults) }
 }
@@ -66,16 +76,33 @@ function providerUrl(route) {
 
 async function providerFetch(route, init = {}) {
   const key = apiKey()
-  if (!key) throw new Error('Add a provider API key in Settings first.')
+  if (!key) throw new Error('Add a Gemini API key in Settings first.')
   const response = await fetch(providerUrl(route), {
     ...init,
-    headers: { authorization: `Bearer ${key}`, ...(init.headers || {}) },
+    headers: { 'x-goog-api-key': key, ...(init.headers || {}) },
   })
   if (!response.ok) {
     const details = await response.text().catch(() => '')
-    throw new Error(`Provider request failed (${response.status}): ${details.slice(0, 240)}`)
+    throw new Error(`Gemini request failed (${response.status}): ${details.slice(0, 240)}`)
   }
   return response
+}
+
+function geminiOutputText(payload) {
+  if (typeof payload?.output_text === 'string') return payload.output_text.trim()
+  if (typeof payload?.outputText === 'string') return payload.outputText.trim()
+  const textParts = []
+  const visit = (value) => {
+    if (!value || typeof value !== 'object') return
+    if (value.type === 'text' && typeof value.text === 'string') textParts.push(value.text)
+    for (const child of Object.values(value)) {
+      if (Array.isArray(child)) child.forEach(visit)
+      else if (child && typeof child === 'object') visit(child)
+    }
+  }
+  const roots = payload?.outputs?.length ? payload.outputs : (payload?.steps || [])
+  roots.forEach(visit)
+  return textParts.join('').trim()
 }
 
 function createDashboard() {
@@ -130,14 +157,15 @@ function meetingPrompt({ meeting, mode, question }) {
 
 async function chatCompletion(messages, temperature = 0.35) {
   const settings = loadState().settings
-  const response = await providerFetch('chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: settings.chatModel, messages, temperature }),
+  const input = messages.map((message) => ({ type: 'text', text: String(message.content || '') }))
+  const response = await providerFetch('interactions', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'Api-Revision': '2026-05-20' },
+    body: JSON.stringify({ model: `models/${settings.chatModel}`, input, generation_config: { temperature } }),
   })
   const payload = await response.json()
-  const text = payload?.choices?.[0]?.message?.content
-  if (typeof text !== 'string' || !text.trim()) throw new Error('Provider returned no response text.')
-  return text.trim()
+  const text = geminiOutputText(payload)
+  if (!text) throw new Error('Gemini returned no response text.')
+  return text
 }
 
 function meetingMarkdown(meeting) {
@@ -216,13 +244,17 @@ function registerIpc() {
   })
   ipcMain.handle('ai:transcribe', async (_event, { base64, mimeType }) => {
     const settings = loadState().settings
-    const bytes = Buffer.from(base64, 'base64')
-    const form = new FormData()
-    form.set('model', settings.transcriptionModel)
-    form.set('file', new Blob([bytes], { type: mimeType || 'audio/webm' }), 'meeting.webm')
-    const response = await providerFetch('audio/transcriptions', { method: 'POST', body: form })
+    const normalizedMimeType = String(mimeType || 'audio/webm').split(';')[0]
+    const response = await providerFetch('interactions', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'Api-Revision': '2026-05-20' },
+      body: JSON.stringify({
+        model: `models/${settings.transcriptionModel}`,
+        input: [{ type: 'audio', data: base64, mime_type: normalizedMimeType }],
+        generation_config: { transcription_config: { mode: { type: 'verbatim' } } },
+      }),
+    })
     const payload = await response.json()
-    return { text: String(payload.text || '').trim() }
+    return { text: geminiOutputText(payload) }
   })
   ipcMain.handle('overlay:show', (_event, payload) => {
     currentOverlay = { ...currentOverlay, ...payload }; const window = createOverlay(); window.showInactive(); window.webContents.send('overlay:state', currentOverlay)

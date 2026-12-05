@@ -27,7 +27,7 @@
     <main>
       <header class="topbar">
         <div><p class="eyebrow">REAL-TIME MEETING COPILOT</p><h1 id="page-title">Ready for your next meeting</h1></div>
-        <div class="top-actions"><span id="provider-status" class="pill">Provider not configured</span><button id="theme-toggle" class="icon-button" title="Toggle theme">◐</button></div>
+        <div class="top-actions"><span id="provider-status" class="pill">Gemini not configured</span><button id="theme-toggle" class="icon-button" title="Toggle theme">◐</button></div>
       </header>
 
       <section id="view-home" class="view active">
@@ -57,7 +57,7 @@
             <label class="switch-row"><span><strong>Microphone</strong><small>Your voice and nearby audio</small></span><input id="include-mic" type="checkbox" checked></label>
             <label class="switch-row"><span><strong>System audio</strong><small>Other meeting participants</small></span><input id="include-system" type="checkbox" checked></label>
             <label class="switch-row"><span><strong>Automatic responses</strong><small>Suggest when a question is detected</small></span><input id="auto-responses" type="checkbox"></label>
-            <div class="callout">Audio capture stays off until you press Start. Provider transcription requires an API key.</div>
+            <div class="callout">Audio capture stays off until you press Start. Gemini transcription requires an API key.</div>
             <button id="begin-meeting" class="primary full">Start meeting</button>
           </aside>
         </div>
@@ -96,12 +96,12 @@
 
       <section id="view-settings" class="view">
         <div class="settings-grid">
-          <section class="panel"><p class="eyebrow accent">AI PROVIDER</p><h2>OpenAI-compatible connection</h2>
-            <label>Base URL<input id="provider-url" value="https://api.openai.com/v1"></label>
-            <label>Chat model<input id="chat-model" value="gpt-4.1-mini"></label>
-            <label>Transcription model<input id="transcription-model" value="whisper-1"></label>
-            <label>API key<input id="api-key" type="password" placeholder="Stored with OS protection"></label>
-            <button id="save-provider" class="primary">Save provider</button><span id="key-status" class="muted"></span>
+          <section class="panel"><p class="eyebrow accent">AI PROVIDER</p><h2>Google Gemini connection</h2>
+            <label>Gemini API base URL<input id="provider-url" value="https://generativelanguage.googleapis.com/v1beta"></label>
+            <label>Chat model<input id="chat-model" value="gemini-3.8-flash"></label>
+            <label>Transcription model<input id="transcription-model" value="gemini-3.5-transcribe"></label>
+            <label>Gemini API key<input id="api-key" type="password" placeholder="Stored with OS protection"></label>
+            <button id="save-provider" class="primary">Save Gemini settings</button><span id="key-status" class="muted"></span>
           </section>
           <section class="panel"><p class="eyebrow">EXPERIENCE</p><h2>Meeting behavior</h2>
             <label>Response style<select id="response-style"><option>concise</option><option>detailed</option><option>executive</option><option>technical</option></select></label>

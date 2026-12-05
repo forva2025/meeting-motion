@@ -45,7 +45,7 @@ The requested REA skill was followed. The REA MCP server was absent, and the doc
 | Private overlay | Transparent always-on-top Electron window; capture protection; compatibility check; resizable opacity/position | Implemented with `setContentProtection`, always-on-top window, opacity and size settings |
 | Global controls | `Ctrl+Shift+Space`, `Ctrl+Shift+Enter`, `Ctrl+Shift+F` | Implemented |
 | Audio capture | Media permission handlers; microphone plus Windows loopback system audio | Implemented with combined media tracks and chunked recording |
-| Live transcription | Transcript broadcast IPC and WebSocket-capable API policy | Implemented through an OpenAI-compatible transcription adapter |
+| Live transcription | Transcript broadcast IPC and WebSocket-capable API policy | Implemented through Gemini inline-audio transcription |
 | AI copilot | Assistant routes and modes exposed in the shipped UI | Implemented: Answer, Say next, Summarize, Ask anything |
 | Automatic responses | Product UI and settings expose automatic suggestions | Implemented for question-ending transcript lines |
 | Brief/documents | Meeting documents API and local context UI | Implemented for up to five text/Markdown/CSV/JSON/HTML files |
@@ -90,4 +90,4 @@ The current v2.0.5 asset is published from `NoteflowAInotion/notemotionreleases`
 
 ## Clean-room design choices
 
-The reconstruction intentionally uses newly written names, layout, and code. It does not ship NoteMotion branding, icons, proprietary assets, service credentials, or copied bundle code. The provider layer is OpenAI-compatible and user-configured. Local data is stored in Electron's `userData` directory, and API keys use OS-backed `safeStorage` when available.
+The reconstruction intentionally uses newly written names, layout, and code. It does not ship NoteMotion branding, icons, proprietary assets, service credentials, or copied bundle code. The provider layer uses the user-configured Google Gemini API. Local data is stored in Electron's `userData` directory, and API keys use OS-backed `safeStorage` when available.
