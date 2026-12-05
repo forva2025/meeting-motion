@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src https: http://localhost:* ws://localhost:*;">
+  <title>Meeting Motion</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">M</span><span>Meeting Motion</span></div>
+      <nav id="nav">
+        <button class="nav-item active" data-view="home">⌂ <span>Home</span></button>
+        <button class="nav-item" data-view="live">◉ <span>Live meeting</span></button>
+        <button class="nav-item" data-view="history">◷ <span>History</span></button>
+        <button class="nav-item" data-view="documents">▤ <span>Documents</span></button>
+        <button class="nav-item" data-view="settings">⚙ <span>Settings</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="privacy-dot"></div>
+        <div><strong>Local-first</strong><small>Provider calls only when used</small></div>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div><p class="eyebrow">REAL-TIME MEETING COPILOT</p><h1 id="page-title">Ready for your next meeting</h1></div>
+        <div class="top-actions"><span id="provider-status" class="pill">Provider not configured</span><button id="theme-toggle" class="icon-button" title="Toggle theme">◐</button></div>
+      </header>
+
+      <section id="view-home" class="view active">
+        <div class="hero-card">
+          <div><p class="eyebrow accent">PRIVATE WINDOWS OVERLAY</p><h2>Know what to say next, without leaving the conversation.</h2><p>Capture the room, keep your context close, and turn the latest question into a clear response.</p></div>
+          <button id="new-meeting" class="primary large">Start a meeting <span>→</span></button>
+        </div>
+        <div class="feature-grid">
+          <article><span class="feature-icon violet">◉</span><h3>Live understanding</h3><p>Microphone and optional system audio become a running, speaker-aware transcript.</p></article>
+          <article><span class="feature-icon cyan">✦</span><h3>Response modes</h3><p>Answer, say what comes next, summarize, or ask anything against recent context.</p></article>
+          <article><span class="feature-icon green">▣</span><h3>Private overlay</h3><p>Always-on-top guidance with supported Windows capture protection.</p></article>
+          <article><span class="feature-icon amber">⌁</span><h3>Follow through</h3><p>Generate notes, decisions, actions, and a ready-to-edit follow-up email.</p></article>
+        </div>
+        <div class="recent-block"><div class="section-heading"><h2>Recent meetings</h2><button class="text-button" data-go="history">View all</button></div><div id="recent-list" class="meeting-list empty-state">No meetings yet.</div></div>
+      </section>
+
+      <section id="view-live" class="view">
+        <div id="meeting-setup" class="setup-layout">
+          <div class="panel setup-main">
+            <p class="eyebrow accent">PREPARE</p><h2>Set the room up for useful answers.</h2>
+            <label>Meeting title<input id="meeting-title" placeholder="Quarterly product review"></label>
+            <label>Brief<textarea id="meeting-brief" rows="7" placeholder="Goals, people, background, constraints, phrases to avoid…"></textarea></label>
+            <div class="row"><button id="add-documents" class="secondary">＋ Add context files</button><span id="document-count" class="muted">Up to 5 text files</span></div>
+          </div>
+          <aside class="panel setup-options">
+            <h3>Audio sources</h3>
+            <label class="switch-row"><span><strong>Microphone</strong><small>Your voice and nearby audio</small></span><input id="include-mic" type="checkbox" checked></label>
+            <label class="switch-row"><span><strong>System audio</strong><small>Other meeting participants</small></span><input id="include-system" type="checkbox" checked></label>
+            <label class="switch-row"><span><strong>Automatic responses</strong><small>Suggest when a question is detected</small></span><input id="auto-responses" type="checkbox"></label>
+            <div class="callout">Audio capture stays off until you press Start. Provider transcription requires an API key.</div>
+            <button id="begin-meeting" class="primary full">Start meeting</button>
+          </aside>
+        </div>
+
+        <div id="meeting-room" class="meeting-room hidden">
+          <div class="meeting-statusbar"><div><span class="live-dot"></span><strong id="live-title">Live meeting</strong><span id="meeting-timer">00:00</span></div><div><button id="show-overlay" class="secondary small">Private overlay</button><button id="end-meeting" class="danger small">End meeting</button></div></div>
+          <div class="meeting-columns">
+            <section class="panel transcript-panel">
+              <div class="section-heading"><div><p class="eyebrow">LIVE TRANSCRIPT</p><h2>Conversation</h2></div><span id="audio-state" class="pill success">Listening</span></div>
+              <div id="transcript" class="transcript"><div class="empty-state">Transcript lines will appear here. You can also add a line manually.</div></div>
+              <div class="manual-line"><input id="manual-transcript" placeholder="Add or correct a transcript line"><button id="add-line" class="secondary">Add</button></div>
+            </section>
+            <section class="panel copilot-panel">
+              <div class="section-heading"><div><p class="eyebrow accent">COPILOT</p><h2>What should I say?</h2></div><button id="capture-screen" class="icon-button" title="Capture screen">▣</button></div>
+              <div class="mode-tabs"><button class="mode active" data-mode="answer">Answer</button><button class="mode" data-mode="next">Say next</button><button class="mode" data-mode="summary">Summarize</button><button class="mode" data-mode="ask">Ask anything</button></div>
+              <textarea id="ask-question" class="ask-box hidden" rows="2" placeholder="What do you want to know?"></textarea>
+              <button id="generate-answer" class="primary full">Generate response</button>
+              <div id="answer-card" class="answer-card empty"><p>Your response will appear here.</p></div>
+              <div class="answer-actions"><button id="copy-answer" class="secondary">Copy</button><button id="speak-answer" class="secondary">Speak</button><button id="autotype-answer" class="secondary">Autotype</button></div>
+              <div id="context-strip" class="context-strip"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-history" class="view">
+        <div class="section-heading"><div><p class="eyebrow">MEETING LIBRARY</p><h2>Search, review, and finish the follow-up.</h2></div><input id="history-search" class="search" placeholder="Search meetings or transcript"></div>
+        <div id="history-list" class="meeting-list empty-state">No meetings yet.</div>
+        <div id="meeting-detail" class="panel detail hidden"></div>
+      </section>
+
+      <section id="view-documents" class="view">
+        <div class="section-heading"><div><p class="eyebrow">CONTEXT LIBRARY</p><h2>Documents used in your meetings</h2></div></div>
+        <div id="document-library" class="document-grid empty-state">No imported documents yet.</div>
+      </section>
+
+      <section id="view-settings" class="view">
+        <div class="settings-grid">
+          <section class="panel"><p class="eyebrow accent">AI PROVIDER</p><h2>OpenAI-compatible connection</h2>
+            <label>Base URL<input id="provider-url" value="https://api.openai.com/v1"></label>
+            <label>Chat model<input id="chat-model" value="gpt-4.1-mini"></label>
+            <label>Transcription model<input id="transcription-model" value="whisper-1"></label>
+            <label>API key<input id="api-key" type="password" placeholder="Stored with OS protection"></label>
+            <button id="save-provider" class="primary">Save provider</button><span id="key-status" class="muted"></span>
+          </section>
+          <section class="panel"><p class="eyebrow">EXPERIENCE</p><h2>Meeting behavior</h2>
+            <label>Response style<select id="response-style"><option>concise</option><option>detailed</option><option>executive</option><option>technical</option></select></label>
+            <label>Language<input id="language" value="English"></label>
+            <label>Theme<select id="theme-choice"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
+            <label>Voice<select id="voice-choice"><option value="">System default</option></select></label>
+          </section>
+          <section class="panel"><p class="eyebrow">PRIVATE OVERLAY</p><h2>Position and visibility</h2>
+            <label>Opacity <output id="opacity-output">96%</output><input id="overlay-opacity" type="range" min="75" max="100" value="96"></label>
+            <label>Width<input id="overlay-width" type="number" min="520" max="1400" value="760"></label>
+            <label>Height<input id="overlay-height" type="number" min="220" max="1000" value="420"></label>
+            <button id="preview-overlay" class="secondary">Preview protected overlay</button>
+          </section>
+          <section class="panel"><p class="eyebrow">SHORTCUTS</p><h2>Move without losing the room</h2>
+            <div class="shortcut-row"><span>Toggle overlay</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div>
+            <div class="shortcut-row"><span>Generate answer</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></div>
+            <div class="shortcut-row"><span>Capture screen</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="renderer.js"></script>
+</body>
+</html>
